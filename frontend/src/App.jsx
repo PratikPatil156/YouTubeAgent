@@ -9,6 +9,17 @@ const SparklesIcon = () => (
   <svg className="w-4 h-4 text-amber-300" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
 );
 
+const LinkIcon = () => (
+  <svg className="w-4 h-4 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+);
+
+const SpinnerIcon = () => (
+  <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3"></circle>
+    <path className="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
+  </svg>
+);
+
 // Fallback Markdown parser for tables, lists, headers, <br>, and bold text
 function parseFallbackMarkdown(rawText) {
   if (!rawText) return '';
@@ -375,10 +386,10 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#0a0d14]">
+    <div className="min-h-screen flex flex-col bg-[#0a0d14] ambient-bg">
       
       {/* Header */}
-      <header className="sticky top-0 z-40 border-b border-slate-800 bg-[#0a0d14]/90 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#0a0d14]/85 backdrop-blur-md">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-red-600 to-rose-500 flex items-center justify-center text-white shadow-lg shadow-red-500/20">
@@ -531,18 +542,18 @@ export default function App() {
         
         {/* Hero */}
         {!sessionData && (
-          <div className="text-center max-w-3xl mx-auto mb-8">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-950/40 border border-red-800/40 text-red-400 text-xs font-semibold mb-3">
+          <div className="text-center max-w-3xl mx-auto pt-8 sm:pt-12 mb-8 animate-fade-up">
+            <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-red-950/50 border border-red-800/50 text-red-300 text-xs font-semibold mb-4 shadow-sm shadow-red-950/40">
               <SparklesIcon /> YouTube AI Intelligent Agent
             </div>
-            <h1 className="text-3xl sm:text-5xl font-extrabold text-white mb-3">
+            <h1 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight leading-tight mb-3.5">
               {appLanguage === 'en' ? (
                 <>Understand Any Video & <span className="gradient-text">Test Your Learning</span></>
               ) : (
                 <>वीडियो में क्या पढ़ाया है समझें & <span className="gradient-text">सीख की जाँच करें</span></>
               )}
             </h1>
-            <p className="text-sm text-slate-400">
+            <p className="text-sm sm:text-base text-slate-400 max-w-2xl mx-auto leading-relaxed">
               {appLanguage === 'en'
                 ? 'Paste any YouTube URL — The Agent breaks down what was taught, quizzes you on core concepts, and answers any question!'
                 : 'किसी भी YouTube वीडियो का URL दें — Agent बताएगा कि क्या पढ़ाया गया है, आपसे प्रश्न पूछेगा, और आपके हर सवाल का सटीक जवाब देगा!'}
@@ -552,23 +563,53 @@ export default function App() {
 
         {/* Video Input Bar */}
         <div className="max-w-4xl mx-auto mb-6">
-          <form onSubmit={handleProcessVideo} className="flex flex-col sm:flex-row gap-2 p-2 rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl focus-within:border-red-500/50">
-            <input
-              type="text"
-              placeholder="Paste YouTube Video URL (e.g. https://www.youtube.com/watch?v=...)"
-              value={videoUrl}
-              onChange={(e) => { setVideoUrl(e.target.value); setManualTranscript(''); setShowManualInput(false); }}
-              disabled={loading}
-              className="flex-1 px-4 py-3 bg-transparent text-sm text-slate-100 placeholder-slate-500 focus:outline-none"
-            />
+          <form onSubmit={handleProcessVideo} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-2 rounded-2xl bg-slate-900/90 border border-slate-800 shadow-2xl shadow-black/50 focus-within:border-red-500/60 focus-within:ring-2 focus-within:ring-red-500/15 transition-all">
+            <div className="flex-1 flex items-center gap-2.5 pl-3 pr-2">
+              <LinkIcon />
+              <input
+                type="text"
+                placeholder={appLanguage === 'en' ? "Paste YouTube Video URL (e.g. https://www.youtube.com/watch?v=...)" : "YouTube वीडियो URL यहाँ डालें (जैसे https://www.youtube.com/watch?v=...)"}
+                value={videoUrl}
+                onChange={(e) => { setVideoUrl(e.target.value); setManualTranscript(''); setShowManualInput(false); }}
+                disabled={loading}
+                className="flex-1 py-2.5 bg-transparent text-sm text-slate-100 placeholder-slate-500 focus:outline-none"
+              />
+              {videoUrl && !loading && (
+                <button
+                  type="button"
+                  onClick={() => { setVideoUrl(''); setManualTranscript(''); setShowManualInput(false); setErrorMsg(''); }}
+                  title="Clear URL"
+                  className="text-slate-500 hover:text-slate-300 text-xs px-1.5 py-1 rounded-md hover:bg-slate-800 transition"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
             <button
               type="submit"
               disabled={loading || !videoUrl.trim()}
-              className="px-6 py-3 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-semibold text-sm shadow-lg shadow-red-600/30 disabled:opacity-50 flex items-center justify-center gap-2"
+              className="px-6 py-3 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-semibold text-sm shadow-lg shadow-red-600/25 disabled:opacity-50 flex items-center justify-center gap-2 transition-all cursor-pointer"
             >
-              {loading ? 'Processing Video...' : '⚡ Process Video'}
+              {loading ? <><SpinnerIcon /><span>{appLanguage === 'en' ? 'Processing Video...' : 'प्रोसेस हो रहा है...'}</span></> : <span>⚡ {appLanguage === 'en' ? 'Process Video' : 'वीडियो प्रोसेस करें'}</span>}
             </button>
           </form>
+
+          {loading && !sessionData && (
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-[11px] text-slate-400 animate-fade-up">
+              <span className="px-2.5 py-1 rounded-full bg-slate-900 border border-slate-800 flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-ping" />
+                {appLanguage === 'en' ? 'Fetching transcript' : 'ट्रांसक्रिप्ट लोड हो रहा है'}
+              </span>
+              <span className="text-slate-600">→</span>
+              <span className="px-2.5 py-1 rounded-full bg-slate-900 border border-slate-800">
+                {appLanguage === 'en' ? 'Indexing FAISS vectors' : 'FAISS वेक्टर इंडेक्स'}
+              </span>
+              <span className="text-slate-600">→</span>
+              <span className="px-2.5 py-1 rounded-full bg-slate-900 border border-slate-800">
+                {appLanguage === 'en' ? 'Generating breakdown & quiz' : 'सारांश और क्विज़ तैयार'}
+              </span>
+            </div>
+          )}
         </div>
 
         {errorMsg && (
@@ -634,11 +675,11 @@ export default function App() {
 
         {/* Split Screen View */}
         {sessionData && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start animate-fade-up">
             
             {/* Left: Video Player */}
-            <div className="lg:col-span-6 space-y-4 sticky top-20">
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl">
+            <div className="lg:col-span-6 space-y-4 lg:sticky lg:top-20">
+              <div className="bg-slate-900/90 border border-slate-800/90 rounded-2xl overflow-hidden shadow-2xl shadow-black/50">
                 <div className="relative pt-[56.25%] bg-black">
                   <iframe
                     key={`${sessionData.video_id}-${videoSeek.key}`}
@@ -649,8 +690,29 @@ export default function App() {
                     allowFullScreen
                   />
                 </div>
-                <div className="p-3 border-t border-slate-800 flex items-center justify-between text-xs">
-                  <span className="font-mono text-slate-400">ID: {sessionData.video_id}</span>
+                <div className="px-4 py-3 border-t border-slate-800/80 bg-slate-950/50 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-slate-400">ID: {sessionData.video_id}</span>
+                    {sessionData.language && (
+                      <span className="px-2 py-0.5 rounded-md bg-slate-900 border border-slate-800 text-[10px] text-slate-300">
+                        {sessionData.language}
+                      </span>
+                    )}
+                    {sessionData.snippets_count > 0 && (
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-950/40 border border-emerald-800/50 text-[10px] text-emerald-300">
+                        {sessionData.snippets_count} segments indexed
+                      </span>
+                    )}
+                  </div>
+                  {videoSeek.start > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setVideoSeek(prev => ({ start: 0, autoplay: 0, key: prev.key + 1 }))}
+                      className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300 transition"
+                    >
+                      ↺ 00:00
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -701,10 +763,11 @@ export default function App() {
 
               {/* Overview Tab */}
               {activeTab === 'overview' && (
-                <div className="p-6 rounded-2xl bg-slate-900/70 border border-slate-800 shadow-xl space-y-4 text-sm leading-relaxed text-slate-200">
-                  <div className="pb-2 border-b border-slate-800">
-                    <h2 className="text-base font-bold text-white">
-                      {appLanguage === 'en' ? '🎯 Video Content Breakdown (What Was Taught)' : '🎯 वीडियो का सम्पूर्ण विश्लेषण (कंटेंट व सीख)'}
+                <div className="p-6 rounded-2xl bg-slate-900/75 border border-slate-800/90 shadow-xl space-y-4 text-sm leading-relaxed text-slate-200 animate-fade-up">
+                  <div className="pb-3 border-b border-slate-800/80 flex items-center justify-between">
+                    <h2 className="text-base font-bold text-white flex items-center gap-2">
+                      <span>🎯</span>
+                      <span>{appLanguage === 'en' ? 'Video Content Breakdown (What Was Taught)' : 'वीडियो का सम्पूर्ण विश्लेषण (कंटेंट व सीख)'}</span>
                     </h2>
                   </div>
                   <MarkdownRenderer content={sessionData.overview} />
@@ -712,42 +775,69 @@ export default function App() {
               )}
 
               {/* Quiz Tab */}
-              {activeTab === 'quiz' && (
-                <div className="space-y-4">
-                  <div className="flex justify-between items-center pb-2 border-b border-slate-800">
-                    <span className="text-xs text-slate-400">
-                      {appLanguage === 'en' ? 'Questions Generated by Agent:' : 'Agent द्वारा पूछे गए प्रश्न:'}
-                    </span>
-                    <button
-                      onClick={handleRegenerateQuiz}
-                      disabled={regeneratingQuiz}
-                      className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold disabled:opacity-50"
-                    >
-                      {regeneratingQuiz ? (appLanguage === 'en' ? 'Generating...' : 'बना रहे हैं...') : (appLanguage === 'en' ? '🔄 New Questions' : '🔄 नए प्रश्न बनाएँ')}
-                    </button>
+              {activeTab === 'quiz' && (() => {
+                const quizList = sessionData.quiz || [];
+                const answeredCount = Object.keys(selectedAnswers).length;
+                const correctCount = quizList.filter(q => {
+                  const ans = selectedAnswers[q.id];
+                  const letter = (q.correct_answer || '').trim().charAt(0).toUpperCase();
+                  return ans && letter && ans.trim().toUpperCase().startsWith(letter);
+                }).length;
+
+                return (
+                <div className="space-y-4 animate-fade-up">
+                  <div className="flex flex-wrap justify-between items-center gap-2 p-3 rounded-xl bg-slate-900/80 border border-slate-800/90">
+                    <div className="flex items-center gap-2.5 text-xs">
+                      <span className="text-slate-300 font-medium">
+                        {appLanguage === 'en' ? 'Questions Generated by Agent' : 'Agent द्वारा पूछे गए प्रश्न'}
+                      </span>
+                      {answeredCount > 0 && (
+                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-950/60 border border-emerald-700/60 text-emerald-300 font-semibold text-[11px]">
+                          {appLanguage === 'en' ? `Score: ${correctCount}/${quizList.length}` : `स्कोर: ${correctCount}/${quizList.length}`}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {answeredCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedAnswers({})}
+                          className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition"
+                        >
+                          {appLanguage === 'en' ? 'Reset' : 'रीसेट'}
+                        </button>
+                      )}
+                      <button
+                        onClick={handleRegenerateQuiz}
+                        disabled={regeneratingQuiz}
+                        className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold disabled:opacity-50 shadow-sm shadow-indigo-600/30 transition"
+                      >
+                        {regeneratingQuiz ? (appLanguage === 'en' ? 'Generating...' : 'बना रहे हैं...') : (appLanguage === 'en' ? '🔄 New Questions' : '🔄 नए प्रश्न बनाएँ')}
+                      </button>
+                    </div>
                   </div>
 
-                  {sessionData.quiz?.map((q, idx) => {
+                  {quizList.map((q, idx) => {
                     const userAns = selectedAnswers[q.id];
                     const answered = Boolean(userAns);
                     const correctLetter = (q.correct_answer || '').trim().charAt(0).toUpperCase();
                     const isCorrect = answered && Boolean(correctLetter) && userAns.trim().toUpperCase().startsWith(correctLetter);
 
                     return (
-                      <div key={q.id || idx} className="p-4 rounded-xl bg-slate-900/80 border border-slate-800 text-xs">
-                        <p className="font-semibold text-slate-100 text-sm mb-3">
+                      <div key={q.id || idx} className="p-4 sm:p-5 rounded-2xl bg-slate-900/80 border border-slate-800/90 shadow-lg text-xs">
+                        <p className="font-semibold text-slate-100 text-sm mb-3.5 leading-snug">
                           {idx + 1}. {q.question}
                         </p>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2">
                           {(Array.isArray(q.options) ? q.options : []).map((opt, oIdx) => {
                             const selected = userAns === opt;
                             const isThisCorrect = Boolean(correctLetter) && opt.trim().toUpperCase().startsWith(correctLetter);
 
-                            let cls = 'p-2.5 rounded-lg border text-left bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700';
+                            let cls = 'p-3 rounded-xl border text-left bg-slate-950/90 border-slate-800 text-slate-300 hover:border-slate-600 hover:bg-slate-900 transition-all cursor-pointer';
                             if (answered) {
-                              if (isThisCorrect) cls = 'p-2.5 rounded-lg border text-left bg-emerald-950/60 border-emerald-600 text-emerald-200 font-bold';
-                              else if (selected) cls = 'p-2.5 rounded-lg border text-left bg-rose-950/60 border-rose-600 text-rose-200';
-                              else cls = 'p-2.5 rounded-lg border text-left bg-slate-950/40 border-slate-800 opacity-50';
+                              if (isThisCorrect) cls = 'p-3 rounded-xl border text-left bg-emerald-950/60 border-emerald-500/80 text-emerald-200 font-semibold transition-all';
+                              else if (selected) cls = 'p-3 rounded-xl border text-left bg-rose-950/60 border-rose-500/80 text-rose-200 transition-all';
+                              else cls = 'p-3 rounded-xl border text-left bg-slate-950/40 border-slate-800/60 text-slate-500 opacity-60 transition-all';
                             }
 
                             return (
@@ -763,7 +853,7 @@ export default function App() {
                           })}
                         </div>
                         {answered && (
-                          <div className="mt-2 p-2.5 rounded-lg bg-slate-950 border border-slate-800/80 text-[11px] text-slate-300">
+                          <div className="mt-3 p-3 rounded-xl bg-slate-950/90 border border-slate-800 text-[11px] text-slate-300 leading-relaxed animate-fade-up">
                             <strong>
                               {isCorrect
                                 ? (appLanguage === 'en' ? '✅ Correct Answer!' : '✅ सही उत्तर!')
@@ -776,39 +866,86 @@ export default function App() {
                     );
                   })}
                 </div>
-              )}
+                );
+              })()}
 
               {/* Chat Tab */}
               {activeTab === 'chat' && (
-                <div className="flex flex-col h-[580px] bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
-                  <div className="p-3 border-b border-slate-800 flex justify-between items-center text-xs">
-                    <span className="font-bold text-white">Ask Anything About Video</span>
-                    <span className="text-[10px] text-emerald-400 bg-emerald-950 px-2 py-0.5 rounded-full border border-emerald-800">
-                      RAG Ready
-                    </span>
+                <div className="flex flex-col h-[580px] bg-slate-900/90 border border-slate-800/90 rounded-2xl overflow-hidden shadow-2xl animate-fade-up">
+                  <div className="px-4 py-3 border-b border-slate-800/80 bg-slate-950/40 flex justify-between items-center text-xs">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-white">
+                        {appLanguage === 'en' ? 'Ask Anything About Video' : 'वीडियो से जुड़ा कोई भी सवाल पूछें'}
+                      </span>
+                      <span className="text-[10px] text-emerald-400 bg-emerald-950/70 px-2 py-0.5 rounded-full border border-emerald-800/70 flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> RAG Ready
+                      </span>
+                    </div>
+                    {chatMessages.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setChatMessages([])}
+                        className="text-[11px] text-slate-400 hover:text-white px-2 py-0.5 rounded hover:bg-slate-800 transition"
+                      >
+                        {appLanguage === 'en' ? 'Clear' : 'साफ़ करें'}
+                      </button>
+                    )}
                   </div>
 
-                  <div className="flex-1 overflow-y-auto p-4 space-y-3 flex flex-col">
+                  <div className="flex-1 overflow-y-auto p-4 space-y-3.5 flex flex-col">
                     {chatMessages.length === 0 && (
                       <div className="flex-1 flex flex-col items-center justify-center text-center p-6 text-slate-500 text-xs">
-                        <span className="text-2xl mb-2">💬</span>
-                        <p className="text-slate-400 font-medium">
+                        <div className="w-11 h-11 rounded-2xl bg-slate-950 border border-slate-800 flex items-center justify-center text-xl mb-3 shadow-inner">
+                          💬
+                        </div>
+                        <p className="text-slate-300 font-semibold mb-1">
                           {appLanguage === 'en'
                             ? 'Ask anything about what was taught in this video'
                             : 'इस वीडियो में क्या सिखाया गया है, इसके बारे में कोई भी प्रश्न पूछें'}
                         </p>
+                        <p className="text-[11px] text-slate-500 mb-4 max-w-sm">
+                          {appLanguage === 'en'
+                            ? 'Answers are strictly grounded in the video transcript with clickable timestamps.'
+                            : 'सभी जवाब वीडियो ट्रांसक्रिप्ट के आधार पर सटीक टाइमस्टैम्प के साथ मिलेंगे।'}
+                        </p>
+                        <div className="flex flex-wrap justify-center gap-2 max-w-md">
+                          {(appLanguage === 'en'
+                            ? [
+                                'Summarize the main topic',
+                                'What key concepts or steps are taught?',
+                                'What are the top takeaways?'
+                              ]
+                            : [
+                                'वीडियो का मुख्य विषय संक्षेप में बताएं',
+                                'इसमें कौन-से मुख्य कॉन्सेप्ट सिखाए गए?',
+                                'सबसे ज़रूरी निष्कर्ष क्या हैं?'
+                              ]
+                          ).map((promptText, pIdx) => (
+                            <button
+                              key={pIdx}
+                              type="button"
+                              onClick={() => handleSendMessage(promptText)}
+                              className="px-3 py-1.5 rounded-full bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-red-500/40 text-[11px] text-slate-300 hover:text-white transition cursor-pointer"
+                            >
+                              {promptText}
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     )}
                     {chatMessages.map((m, i) => (
                       <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                        <div className={`max-w-[85%] p-3 rounded-xl text-xs leading-relaxed ${
+                        <div className={`max-w-[85%] px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed shadow-sm ${
                           m.role === 'user'
-                            ? 'bg-red-600 text-white rounded-tr-none'
-                            : 'bg-slate-950 border border-slate-800 text-slate-200 rounded-tl-none'
+                            ? 'bg-gradient-to-br from-red-600 to-rose-600 text-white rounded-tr-sm chat-user-markdown'
+                            : 'bg-slate-950/90 border border-slate-800 text-slate-200 rounded-tl-sm'
                         }`}>
                           <MarkdownRenderer content={m.content} />
                           {Array.isArray(m.citations) && m.citations.length > 0 && (
-                            <div className="mt-2 pt-2 border-t border-slate-800 flex flex-wrap gap-1.5">
+                            <div className="mt-2 pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-1.5">
+                              <span className="text-[10px] text-slate-500 mr-0.5">
+                                {appLanguage === 'en' ? 'Jump:' : 'यहाँ देखें:'}
+                              </span>
                               {m.citations.map((c, ci) => {
                                 const seekSec = typeof c.start === 'number'
                                   ? Math.floor(c.start)
@@ -824,7 +961,7 @@ export default function App() {
                                     type="button"
                                     onClick={() => setVideoSeek(prev => ({ start: seekSec, autoplay: 1, key: prev.key + 1 }))}
                                     title={appLanguage === 'en' ? `Jump video to ${c.timestamp}` : `वीडियो में ${c.timestamp} पर जाएं`}
-                                    className="px-2 py-0.5 rounded bg-slate-900 hover:bg-red-950/60 hover:border-red-700/70 hover:text-red-300 text-[10px] text-slate-300 border border-slate-700 transition cursor-pointer"
+                                    className="px-2 py-0.5 rounded-md bg-slate-900 hover:bg-red-950/70 hover:border-red-600/70 hover:text-red-300 text-[10px] text-slate-300 border border-slate-700/80 transition cursor-pointer"
                                   >
                                     ⏱ {c.timestamp}
                                   </button>
@@ -836,28 +973,33 @@ export default function App() {
                       </div>
                     ))}
                     {chatLoading && (
-                      <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-400 w-fit">
-                        ⏳ Agent is thinking...
+                      <div className="px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-2xl rounded-tl-sm text-xs text-slate-400 w-fit flex items-center gap-2">
+                        <span className="flex gap-1">
+                          <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-bounce" style={{ animationDelay: '0ms' }} />
+                          <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-bounce" style={{ animationDelay: '150ms' }} />
+                          <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-bounce" style={{ animationDelay: '300ms' }} />
+                        </span>
+                        <span>{appLanguage === 'en' ? 'Searching transcript...' : 'वीडियो में खोज रहे हैं...'}</span>
                       </div>
                     )}
                     <div ref={chatEndRef} />
                   </div>
 
-                  <div className="p-2 border-t border-slate-800 flex gap-2 bg-slate-950">
+                  <div className="p-2.5 border-t border-slate-800/80 flex gap-2 bg-slate-950/80">
                     <input
                       type="text"
                       placeholder={appLanguage === 'en' ? "Ask anything about what was said or taught in this video..." : "वीडियो के बारे में कोई भी प्रश्न पूछें..."}
                       value={inputQuery}
                       onChange={(e) => setInputQuery(e.target.value)}
                       onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
-                      className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-red-500"
+                      className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-red-500/70"
                     />
                     <button
                       onClick={() => handleSendMessage()}
                       disabled={chatLoading || !inputQuery.trim()}
-                      className="px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-semibold disabled:opacity-50"
+                      className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white text-xs font-semibold shadow-md shadow-red-600/20 disabled:opacity-50 transition"
                     >
-                      Send
+                      {appLanguage === 'en' ? 'Send' : 'भेजें'}
                     </button>
                   </div>
                 </div>
