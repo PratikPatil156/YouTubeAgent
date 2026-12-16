@@ -215,6 +215,7 @@ export default function App() {
   // Session data
   const [sessionData, setSessionData] = useState(null);
   const [activeTab, setActiveTab] = useState('overview');
+  const [videoSeek, setVideoSeek] = useState({ start: 0, autoplay: 0, key: 0 });
 
   // Chat state
   const [chatMessages, setChatMessages] = useState([]);
@@ -254,7 +255,6 @@ export default function App() {
           url_or_id: videoUrl,
           groq_api_key: groqApiKey,
           model_name: selectedModel,
-          manual_transcript: null,
           language: appLanguage
         })
       });
@@ -263,6 +263,7 @@ export default function App() {
       if (!res.ok) throw new Error(data.detail || 'Failed to process video');
 
       setSessionData(data);
+      setVideoSeek({ start: 0, autoplay: 0, key: 0 });
       setSelectedAnswers({});
       setChatMessages([]);
       setActiveTab('overview');
@@ -280,15 +281,17 @@ export default function App() {
     const text = msgText || inputQuery;
     if (!text.trim() || !sessionData?.session_id || chatLoading) return;
 
+    const cleanHistory = chatMessages
+      .filter(m => typeof m.content === 'string' && m.content.trim() && !m.content.startsWith('⚠️'))
+      .map(m => ({
+        role: m.role,
+        content: m.content
+      }));
+
     const updated = [...chatMessages, { role: 'user', content: text }];
     setChatMessages(updated);
     setInputQuery('');
     setChatLoading(true);
-
-    const cleanHistory = updated.map(m => ({
-      role: m.role,
-      content: typeof m.content === 'string' ? m.content : ''
-    }));
 
     try {
       const res = await fetch('/api/chat', {
@@ -405,7 +408,7 @@ export default function App() {
             </div>
 
             <button
-              onClick={() => setIsSettingsOpen(true)}
+              onClick={() => { setTestGroqResult(null); setIsSettingsOpen(true); }}
               className={`px-3 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition ${
                 groqApiKey
                   ? 'bg-emerald-950/40 border-emerald-800/60 text-emerald-300'
@@ -440,7 +443,7 @@ export default function App() {
                   type="password"
                   placeholder="gsk_..."
                   value={groqApiKey}
-                  onChange={(e) => setGroqApiKey(e.target.value)}
+                  onChange={(e) => { setGroqApiKey(e.target.value); setTestGroqResult(null); }}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-red-500"
                 />
               </div>
@@ -451,7 +454,7 @@ export default function App() {
                 </label>
                 <select
                   value={selectedModel}
-                  onChange={(e) => setSelectedModel(e.target.value)}
+                  onChange={(e) => { setSelectedModel(e.target.value); setTestGroqResult(null); }}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-slate-100 focus:outline-none focus:border-red-500"
                 >
                   <option value="openai/gpt-oss-20b">OpenAI GPT-OSS 20B (Recommended - Fast & High Rate Limits)</option>
@@ -575,9 +578,11 @@ export default function App() {
               <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl">
                 <div className="relative pt-[56.25%] bg-black">
                   <iframe
-                    src={`https://www.youtube.com/embed/${sessionData.video_id}?rel=0`}
+                    key={`${sessionData.video_id}-${videoSeek.key}`}
+                    src={`https://www.youtube.com/embed/${sessionData.video_id}?rel=0${videoSeek.start > 0 ? `&start=${videoSeek.start}&autoplay=${videoSeek.autoplay}` : ''}`}
                     title="YouTube Player"
                     className="absolute inset-0 w-full h-full border-0"
+                    allow="autoplay; encrypted-media"
                     allowFullScreen
                   />
                 </div>
@@ -662,7 +667,8 @@ export default function App() {
                   {sessionData.quiz?.map((q, idx) => {
                     const userAns = selectedAnswers[q.id];
                     const answered = Boolean(userAns);
-                    const isCorrect = answered && userAns.trim().startsWith(q.correct_answer.charAt(0));
+                    const correctLetter = (q.correct_answer || '').trim().charAt(0).toUpperCase();
+                    const isCorrect = answered && Boolean(correctLetter) && userAns.trim().toUpperCase().startsWith(correctLetter);
 
                     return (
                       <div key={q.id || idx} className="p-4 rounded-xl bg-slate-900/80 border border-slate-800 text-xs">
@@ -670,9 +676,9 @@ export default function App() {
                           {idx + 1}. {q.question}
                         </p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
-                          {q.options.map((opt, oIdx) => {
+                          {(Array.isArray(q.options) ? q.options : []).map((opt, oIdx) => {
                             const selected = userAns === opt;
-                            const isThisCorrect = opt.trim().startsWith(q.correct_answer.charAt(0));
+                            const isThisCorrect = Boolean(correctLetter) && opt.trim().toUpperCase().startsWith(correctLetter);
 
                             let cls = 'p-2.5 rounded-lg border text-left bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700';
                             if (answered) {
@@ -738,13 +744,29 @@ export default function App() {
                             : 'bg-slate-950 border border-slate-800 text-slate-200 rounded-tl-none'
                         }`}>
                           <MarkdownRenderer content={m.content} />
-                          {m.citations && (
-                            <div className="mt-2 pt-2 border-t border-slate-800 flex flex-wrap gap-1">
-                              {m.citations.map((c, ci) => (
-                                <span key={ci} className="px-1.5 py-0.5 rounded bg-slate-900 text-[10px] text-slate-400 border border-slate-700">
-                                  ⏱ {c.timestamp}
-                                </span>
-                              ))}
+                          {Array.isArray(m.citations) && m.citations.length > 0 && (
+                            <div className="mt-2 pt-2 border-t border-slate-800 flex flex-wrap gap-1.5">
+                              {m.citations.map((c, ci) => {
+                                const seekSec = typeof c.start === 'number'
+                                  ? Math.floor(c.start)
+                                  : (() => {
+                                      const parts = String(c.timestamp || '0:00').split(':').map(Number);
+                                      if (parts.length === 3) return (parts[0] * 3600) + (parts[1] * 60) + parts[2];
+                                      if (parts.length === 2) return (parts[0] * 60) + parts[1];
+                                      return 0;
+                                    })();
+                                return (
+                                  <button
+                                    key={ci}
+                                    type="button"
+                                    onClick={() => setVideoSeek(prev => ({ start: seekSec, autoplay: 1, key: prev.key + 1 }))}
+                                    title={appLanguage === 'en' ? `Jump video to ${c.timestamp}` : `वीडियो में ${c.timestamp} पर जाएं`}
+                                    className="px-2 py-0.5 rounded bg-slate-900 hover:bg-red-950/60 hover:border-red-700/70 hover:text-red-300 text-[10px] text-slate-300 border border-slate-700 transition cursor-pointer"
+                                  >
+                                    ⏱ {c.timestamp}
+                                  </button>
+                                );
+                              })}
                             </div>
                           )}
                         </div>

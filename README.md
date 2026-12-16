@@ -1,6 +1,6 @@
 # 🎬 YouTube AI Agent
 
-An intelligent YouTube assistant that breaks down video lessons, quizzes your comprehension, and answers questions using Groq LLM and Hugging Face vector embeddings.
+An intelligent YouTube assistant that breaks down video lessons, quizzes your comprehension, and answers questions using Groq LLM and Hugging Face vector embeddings with anti-hallucination RAG safeguards.
 
 ---
 
@@ -8,20 +8,33 @@ An intelligent YouTube assistant that breaks down video lessons, quizzes your co
 
 ```text
 youtubeAgent/
-├── backend/                  # FastAPI & AI Agent Backend
-│   ├── agent.py              # AI agent logic (Groq, RAG, FAISS, Transcripts)
-│   ├── server.py             # FastAPI REST API endpoints
-│   └── requirements.txt      # Python dependencies
-├── frontend/                 # React 18 + Vite Frontend UI
+├── backend/                          # Modular FastAPI & AI Agent Backend
+│   ├── server.py                     # FastAPI app entry point & Uvicorn runner
+│   ├── core/
+│   │   └── config.py                 # Environment loading, model settings & session limits
+│   ├── schemas/
+│   │   └── requests.py               # Pydantic request models
+│   ├── api/
+│   │   └── routes.py                 # REST API endpoints (/api/process-video, /api/chat, /api/generate-quiz, etc.)
+│   ├── services/
+│   │   ├── transcript.py             # YouTube video ID extraction & transcript fetching
+│   │   ├── llm.py                    # Groq model resolution, caching & fallback handling
+│   │   ├── rag.py                    # HuggingFace embeddings, FAISS chunking, hybrid RAG & anti-hallucination Q&A
+│   │   └── analyzer.py               # Structured lesson breakdown & MCQ quiz generation
+│   ├── tests/
+│   │   ├── test_agent_rag.py         # Unit, Hybrid RAG & FastAPI endpoint tests
+│   │   └── eval_rag_live.py          # Live Groq RAG & LLM-as-a-Judge evaluation suite
+│   └── requirements.txt              # Python dependencies
+├── frontend/                         # React 18 + Vite Dark-Mode UI
 │   ├── src/
-│   │   ├── App.jsx           # Main React component
-│   │   ├── index.css         # Tailwind & Markdown styles
-│   │   └── main.jsx          # React DOM entry point
-│   ├── package.json          # Frontend dependencies & scripts
-│   └── vite.config.js        # Vite build & API proxy configuration
-├── .env.example              # Environment variables template
-├── .gitignore                # Git exclusions
-└── README.md                 # Project documentation
+│   │   ├── App.jsx                   # Main React UI component (with clickable timestamp citations)
+│   │   ├── index.css                 # Tailwind & Markdown styles
+│   │   └── main.jsx                  # React DOM entry point
+│   ├── package.json                  # Frontend dependencies & scripts
+│   └── vite.config.js                # Vite build & API proxy configuration
+├── .env.example                      # Environment variables template
+├── .gitignore                        # Git exclusions
+└── README.md                         # Project documentation
 ```
 
 ---
@@ -52,20 +65,22 @@ GROQ_API_KEY=gsk_your_groq_api_key_here
 
 ---
 
-## ✨ Features
+## 🧪 Running Tests & RAG Evaluation
 
-- **Content Breakdown**: Outlines what was taught, core lessons, and takeaways with clean tables (no promotional fluff).
-- **Chat With Video**: Grounded Q&A with exact `[MM:SS]` timestamp citations.
-- **Agent Quiz**: 5 interactive MCQs with instant feedback and explanations.
-- **Bilingual**: Instant toggle between English 🇬🇧 and Hindi 🇮🇳.
-- **Rate-Limit Safe**: Smart transcript sampling to stay safely within Groq TPM limits.
+```bash
+# Unit, Hybrid RAG & FastAPI integration tests
+python backend/tests/test_agent_rag.py
+
+# Live Groq RAG, Anti-Hallucination & LLM-as-a-Judge benchmark
+python backend/tests/eval_rag_live.py
+```
 
 ---
 
-## 🛠️ Tech Stack
+## ✨ Features
 
-- **LLM**: Groq Cloud (`openai/gpt-oss-20b`, `openai/gpt-oss-120b`, `qwen/qwen3.8-27b`)
-- **Embeddings**: Hugging Face `sentence-transformers/all-MiniLM-L6-v2`
-- **Vector Search**: In-memory FAISS
-- **Backend**: FastAPI, LangChain, Uvicorn
-- **Frontend**: React 18, Tailwind CSS, Marked.js
+- **Content Breakdown**: Outlines what was taught, core lessons, and takeaways with clean tables (no promotional fluff).
+- **Grounded Chat With Video**: Hybrid RAG (FAISS + lexical reranking), zero-temperature grounding, out-of-scope refusal, and clickable `[MM:SS]` timestamp citations that seek the player.
+- **Agent Quiz**: 5 interactive MCQs with instant feedback and explanations.
+- **Bilingual**: Instant toggle between English 🇬🇧 and Hindi 🇮🇳.
+- **Rate-Limit Safe**: Smart transcript sampling and model list caching.
