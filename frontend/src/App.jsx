@@ -209,6 +209,22 @@ function MarkdownRenderer({ content, className = '' }) {
   );
 }
 
+// Client-side YouTube ID extractor for 0ms instant split-screen open
+function extractVideoIdClient(urlOrId) {
+  if (!urlOrId) return '';
+  const text = String(urlOrId).trim().replace(/^["']|["']$/g, '');
+  if (/^[a-zA-Z0-9_-]{11}$/.test(text)) return text;
+  const patterns = [
+    /(?:v=|\/v\/|youtu\.be\/|\/embed\/|\/shorts\/)([a-zA-Z0-9_-]{11})/,
+    /[\?&]v=([a-zA-Z0-9_-]{11})/,
+  ];
+  for (const p of patterns) {
+    const m = text.match(p);
+    if (m) return m[1];
+  }
+  return '';
+}
+
 export default function App() {
   const [groqApiKey, setGroqApiKey] = useState('');
   const [selectedModel, setSelectedModel] = useState('openai/gpt-oss-20b');
@@ -238,6 +254,7 @@ export default function App() {
 
   // Quiz state
   const [selectedAnswers, setSelectedAnswers] = useState({});
+  const streamRunRef = useRef(0);
 
   useEffect(() => {
     const saved = localStorage.getItem('GROQ_API_KEY');
@@ -253,19 +270,42 @@ export default function App() {
     setIsSettingsOpen(false);
   };
 
-  const handleProcessVideo = async (e) => {
+  const handleProcessVideo = async (e, overrideUrl = null) => {
     if (e) e.preventDefault();
-    if (!videoUrl.trim()) return;
+    const targetUrl = (overrideUrl !== null ? overrideUrl : videoUrl).trim();
+    if (!targetUrl) return;
+
+    const runId = ++streamRunRef.current;
+    const optimisticVid = extractVideoIdClient(targetUrl);
+    const hadReadySession = Boolean(sessionData?.overview);
 
     setErrorMsg('');
     setLoading(true);
+    setShowManualInput(false);
+
+    // 0ms Instant Split-Screen reveal when a valid YouTube link is pasted/submitted
+    if (optimisticVid) {
+      setSessionData(prev => ({
+        session_id: prev?.video_id === optimisticVid ? prev.session_id : null,
+        video_id: optimisticVid,
+        language: prev?.video_id === optimisticVid ? prev.language : null,
+        snippets_count: prev?.video_id === optimisticVid ? prev.snippets_count : 0,
+        rag_ready: prev?.video_id === optimisticVid ? prev.rag_ready : false,
+        overview: null,
+        quiz: null,
+      }));
+      setVideoSeek({ start: 0, autoplay: 0, key: 0 });
+      setSelectedAnswers({});
+      setChatMessages([]);
+      setActiveTab('overview');
+    }
 
     try {
-      const res = await fetch('/api/process-video', {
+      const res = await fetch('/api/process-video-stream', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          url_or_id: videoUrl,
+          url_or_id: targetUrl,
           groq_api_key: groqApiKey,
           model_name: selectedModel,
           manual_transcript: manualTranscript.trim() || null,
@@ -273,27 +313,65 @@ export default function App() {
         })
       });
 
-      const data = await res.json();
-      if (!res.ok) {
-        if (res.status === 422) {
-          setShowManualInput(true);
-        }
-        throw new Error(data.detail || 'Failed to process video');
+      if (!res.ok || !res.body) {
+        const errData = await res.json().catch(() => ({}));
+        if (res.status === 422) setShowManualInput(true);
+        throw new Error(errData.detail || 'Failed to process video');
       }
 
-      setSessionData(data);
-      setShowManualInput(false);
-      setVideoSeek({ start: 0, autoplay: 0, key: 0 });
-      setSelectedAnswers({});
-      setChatMessages([]);
-      setActiveTab('overview');
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (streamRunRef.current !== runId) return;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line) continue;
+          const evt = JSON.parse(line);
+          if (streamRunRef.current !== runId) return;
+
+          if (evt.type === 'error') {
+            if (evt.status === 422) setShowManualInput(true);
+            throw new Error(evt.detail || 'Failed to process video');
+          } else if (evt.type === 'session') {
+            setSessionData(prev => ({
+              ...(prev || {}),
+              session_id: evt.session_id,
+              video_id: evt.video_id,
+              language: evt.language,
+              snippets_count: evt.snippets_count,
+              rag_ready: Boolean(evt.rag_ready),
+            }));
+          } else if (evt.type === 'overview') {
+            setSessionData(prev => (prev ? { ...prev, overview: evt.overview } : prev));
+          } else if (evt.type === 'quiz') {
+            setSessionData(prev => (prev ? { ...prev, quiz: evt.quiz } : prev));
+          } else if (evt.type === 'rag_ready') {
+            setSessionData(prev => (prev ? { ...prev, rag_ready: true } : prev));
+          }
+        }
+      }
     } catch (err) {
+      if (streamRunRef.current !== runId) return;
+      if (!hadReadySession) {
+        setSessionData(prev => (prev?.overview ? prev : null));
+      }
       setErrorMsg(err.message);
       if (err.message.includes('Groq API Key')) {
         setIsSettingsOpen(true);
       }
     } finally {
-      setLoading(false);
+      if (streamRunRef.current === runId) {
+        setLoading(false);
+      }
     }
   };
 
@@ -568,9 +646,18 @@ export default function App() {
               <LinkIcon />
               <input
                 type="text"
-                placeholder={appLanguage === 'en' ? "Paste YouTube Video URL (e.g. https://www.youtube.com/watch?v=...)" : "YouTube वीडियो URL यहाँ डालें (जैसे https://www.youtube.com/watch?v=...)"}
+                placeholder={appLanguage === 'en' ? "Paste YouTube Video URL (auto-starts instantly!)" : "YouTube वीडियो URL पेस्ट करें (तुरंत शुरू होगा!)"}
                 value={videoUrl}
                 onChange={(e) => { setVideoUrl(e.target.value); setManualTranscript(''); setShowManualInput(false); }}
+                onPaste={(e) => {
+                  const pasted = e.clipboardData?.getData('text')?.trim();
+                  if (pasted && extractVideoIdClient(pasted) && !loading) {
+                    setVideoUrl(pasted);
+                    setManualTranscript('');
+                    setShowManualInput(false);
+                    setTimeout(() => handleProcessVideo(null, pasted), 0);
+                  }
+                }}
                 disabled={loading}
                 className="flex-1 py-2.5 bg-transparent text-sm text-slate-100 placeholder-slate-500 focus:outline-none"
               />
@@ -745,13 +832,15 @@ export default function App() {
                     onClick={() => setActiveTab('quiz')}
                     className={`px-4 py-2.5 rounded-xl transition ${activeTab === 'quiz' ? 'bg-red-600 text-white shadow-lg shadow-red-600/30' : 'text-slate-400 hover:text-white'}`}
                   >
-                    {appLanguage === 'en' ? `🧠 Agent Quiz (${sessionData.quiz?.length || 0})` : `🧠 सीख की जाँच (${sessionData.quiz?.length || 0})`}
+                    {appLanguage === 'en'
+                      ? `🧠 Agent Quiz (${sessionData.quiz ? sessionData.quiz.length : '...'})`
+                      : `🧠 सीख की जाँच (${sessionData.quiz ? sessionData.quiz.length : '...'})`}
                   </button>
                 </div>
 
                 {/* Right: Universal Reload Button */}
                 <button
-                  onClick={handleProcessVideo}
+                  onClick={() => handleProcessVideo(null)}
                   disabled={loading}
                   className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700/90 border border-slate-700 text-xs text-red-400 hover:text-red-300 font-semibold shadow transition whitespace-nowrap disabled:opacity-50"
                   title={appLanguage === 'en' ? 'Re-analyze video in current language' : 'वर्तमान भाषा में पुनः विश्लेषण करें'}
@@ -769,8 +858,25 @@ export default function App() {
                       <span>🎯</span>
                       <span>{appLanguage === 'en' ? 'Video Content Breakdown (What Was Taught)' : 'वीडियो का सम्पूर्ण विश्लेषण (कंटेंट व सीख)'}</span>
                     </h2>
+                    {!sessionData.overview && (
+                      <span className="text-[11px] text-amber-300 flex items-center gap-1.5">
+                        <SpinnerIcon /> {appLanguage === 'en' ? 'Analyzing...' : 'विश्लेषण जारी...'}
+                      </span>
+                    )}
                   </div>
-                  <MarkdownRenderer content={sessionData.overview} />
+                  {sessionData.overview ? (
+                    <MarkdownRenderer content={sessionData.overview} />
+                  ) : (
+                    <div className="space-y-3 py-2 animate-pulse">
+                      <div className="h-4 bg-slate-800 rounded w-1/3"></div>
+                      <div className="h-3 bg-slate-800/80 rounded w-full"></div>
+                      <div className="h-3 bg-slate-800/80 rounded w-5/6"></div>
+                      <div className="h-4 bg-slate-800 rounded w-2/5 mt-4"></div>
+                      <div className="h-3 bg-slate-800/80 rounded w-11/12"></div>
+                      <div className="h-3 bg-slate-800/80 rounded w-4/5"></div>
+                      <div className="h-24 bg-slate-800/50 rounded-xl w-full mt-3"></div>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -809,13 +915,29 @@ export default function App() {
                       )}
                       <button
                         onClick={handleRegenerateQuiz}
-                        disabled={regeneratingQuiz}
+                        disabled={regeneratingQuiz || !sessionData.session_id}
                         className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold disabled:opacity-50 shadow-sm shadow-indigo-600/30 transition"
                       >
                         {regeneratingQuiz ? (appLanguage === 'en' ? 'Generating...' : 'बना रहे हैं...') : (appLanguage === 'en' ? '🔄 New Questions' : '🔄 नए प्रश्न बनाएँ')}
                       </button>
                     </div>
                   </div>
+
+                  {!sessionData.quiz && (
+                    <div className="space-y-3 animate-pulse">
+                      {[1, 2, 3].map(n => (
+                        <div key={n} className="p-5 rounded-2xl bg-slate-900/80 border border-slate-800/90 space-y-3">
+                          <div className="h-4 bg-slate-800 rounded w-3/4"></div>
+                          <div className="grid grid-cols-2 gap-2.5">
+                            <div className="h-9 bg-slate-800/70 rounded-xl"></div>
+                            <div className="h-9 bg-slate-800/70 rounded-xl"></div>
+                            <div className="h-9 bg-slate-800/70 rounded-xl"></div>
+                            <div className="h-9 bg-slate-800/70 rounded-xl"></div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
 
                   {quizList.map((q, idx) => {
                     const userAns = selectedAnswers[q.id];
@@ -877,9 +999,15 @@ export default function App() {
                       <span className="font-bold text-white">
                         {appLanguage === 'en' ? 'Ask Anything About Video' : 'वीडियो से जुड़ा कोई भी सवाल पूछें'}
                       </span>
-                      <span className="text-[10px] text-emerald-400 bg-emerald-950/70 px-2 py-0.5 rounded-full border border-emerald-800/70 flex items-center gap-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> RAG Ready
-                      </span>
+                      {sessionData.rag_ready ? (
+                        <span className="text-[10px] text-emerald-400 bg-emerald-950/70 px-2 py-0.5 rounded-full border border-emerald-800/70 flex items-center gap-1">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> RAG Ready
+                        </span>
+                      ) : (
+                        <span className="text-[10px] text-amber-300 bg-amber-950/60 px-2 py-0.5 rounded-full border border-amber-700/60 flex items-center gap-1 animate-pulse">
+                          <span className="w-1.5 h-1.5 rounded-full bg-amber-400" /> {appLanguage === 'en' ? 'Indexing RAG...' : 'RAG इंडेक्स जारी...'}
+                        </span>
+                      )}
                     </div>
                     {chatMessages.length > 0 && (
                       <button

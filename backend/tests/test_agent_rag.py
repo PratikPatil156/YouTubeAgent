@@ -1,3 +1,4 @@
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -206,6 +207,36 @@ class TestServerAPIEndpoints(unittest.TestCase):
             tr_resp = self.client.get(f"/api/session/{sid}/transcript")
             self.assertEqual(tr_resp.status_code, 200)
             self.assertEqual(len(tr_resp.json()["snippets"]), len(SAMPLE_SNIPPETS))
+
+    def test_streaming_ndjson_pipeline_and_analysis_cache(self):
+        routes.active_sessions.clear()
+        routes.video_cache.clear()
+        routes.analysis_cache.clear()
+        dummy_llm = DummyLLM("FastAPI runs on port 8000 [01:30].")
+
+        with patch("api.routes.fetch_youtube_transcript", return_value=(" ".join(s["text"] for s in SAMPLE_SNIPPETS), SAMPLE_SNIPPETS, "en")), \
+             patch("api.routes.get_groq_llm", return_value=dummy_llm), \
+             patch("api.routes.analyze_video_content", return_value="### 1. Quick Summary\nStreamed overview.") as mock_ov, \
+             patch("api.routes.generate_video_quiz", return_value=[{"id": 1, "question": "Q1?", "options": ["A) 1", "B) 2", "C) 3", "D) 4"], "correct_answer": "A) 1", "explanation": "Exp"}]):
+
+            with self.client.stream("POST", "/api/process-video-stream", json={"url_or_id": "dQw4w9WgXcQ", "groq_api_key": "gsk_test"}) as resp:
+                self.assertEqual(resp.status_code, 200)
+                events = [json.loads(line) for line in resp.iter_lines() if line.strip()]
+
+            types = [e["type"] for e in events]
+            self.assertEqual(types[0], "session")
+            self.assertIn("overview", types)
+            self.assertIn("quiz", types)
+            self.assertIn("rag_ready", types)
+            self.assertEqual(types[-1], "done")
+            self.assertEqual(mock_ov.call_count, 1)
+
+            # Second stream call for same video/language should hit analysis_cache without calling LLM again
+            with self.client.stream("POST", "/api/process-video-stream", json={"url_or_id": "dQw4w9WgXcQ", "groq_api_key": "gsk_test"}) as resp2:
+                self.assertEqual(resp2.status_code, 200)
+                events2 = [json.loads(line) for line in resp2.iter_lines() if line.strip()]
+            self.assertEqual(mock_ov.call_count, 1)
+            self.assertEqual(events2[0]["rag_ready"], True)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,7 @@
+from contextlib import asynccontextmanager
 import logging
 import sys
+import threading
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -11,12 +13,29 @@ if str(BASE_DIR) not in sys.path:
 
 from core.config import load_environment  # noqa: E402
 from api.routes import router as api_router  # noqa: E402
+from services.rag import get_huggingface_embeddings  # noqa: E402
 
 load_environment()
 
 logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("youtube-agent")
 
-app = FastAPI(title="YouTube AI Agent API", version="1.0.0")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Pre-warm HuggingFace embedding weights in background so the first video has zero cold-start delay
+    def _warmup():
+        try:
+            get_huggingface_embeddings()
+            logger.info("HuggingFace embeddings pre-warmed and ready.")
+        except Exception as exc:
+            logger.warning(f"Embedding pre-warm skipped: {exc}")
+
+    threading.Thread(target=_warmup, daemon=True).start()
+    yield
+
+
+app = FastAPI(title="YouTube AI Agent API", version="1.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
