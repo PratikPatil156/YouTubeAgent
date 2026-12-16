@@ -71,6 +71,20 @@ class TestAgentUnitAndRAGRetrieval(unittest.TestCase):
         self.assertEqual(transcript.format_timestamp(65), "01:05")
         self.assertEqual(transcript.format_timestamp(3725), "01:02:05")
 
+    def test_parse_manual_transcript_formats(self):
+        yt_paste = "0:00\nWelcome to the course.\n1:30\nWe run uvicorn on port 8000."
+        text, snips = transcript.parse_manual_transcript(yt_paste)
+        self.assertEqual(len(snips), 2)
+        self.assertEqual(snips[0]["timestamp"], "00:00")
+        self.assertEqual(snips[1]["timestamp"], "01:30")
+        self.assertEqual(snips[1]["start"], 90.0)
+        self.assertIn("port 8000", text)
+
+        inline = "[02:05] Pydantic validates JSON payloads."
+        _, snips_in = transcript.parse_manual_transcript(inline)
+        self.assertEqual(snips_in[0]["timestamp"], "02:05")
+        self.assertEqual(snips_in[0]["start"], 125.0)
+
     def test_non_chat_models_filtered(self):
         self.assertFalse(llm_service.is_chat_model("canopylabs/orpheus-v1-english"))
         self.assertFalse(llm_service.is_chat_model("whisper-large-v3"))
@@ -162,6 +176,12 @@ class TestServerAPIEndpoints(unittest.TestCase):
 
         r_missing_sess = self.client.post("/api/chat", json={"session_id": "missing-id", "query": "hello", "groq_api_key": "gsk_test"})
         self.assertEqual(r_missing_sess.status_code, 404)
+
+        with patch("api.routes.fetch_youtube_transcript", side_effect=transcript.TranscriptFetchError("YouTube temporarily blocked automated caption requests from this IP.")):
+            routes.video_cache.clear()
+            r_blocked = self.client.post("/api/process-video", json={"url_or_id": "VLNHV0c47bo", "groq_api_key": "gsk_test"})
+            self.assertEqual(r_blocked.status_code, 422)
+            self.assertIn("Paste Transcript", r_blocked.json()["detail"]) if "Paste Transcript" in r_blocked.json()["detail"] else self.assertIn("blocked", r_blocked.json()["detail"].lower())
 
     def test_end_to_end_mocked_pipeline(self):
         routes.active_sessions.clear()

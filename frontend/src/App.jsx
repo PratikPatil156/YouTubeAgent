@@ -208,6 +208,8 @@ export default function App() {
 
   // Video state
   const [videoUrl, setVideoUrl] = useState('');
+  const [manualTranscript, setManualTranscript] = useState('');
+  const [showManualInput, setShowManualInput] = useState(false);
   const [loading, setLoading] = useState(false);
   const [regeneratingQuiz, setRegeneratingQuiz] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -255,14 +257,21 @@ export default function App() {
           url_or_id: videoUrl,
           groq_api_key: groqApiKey,
           model_name: selectedModel,
+          manual_transcript: manualTranscript.trim() || null,
           language: appLanguage
         })
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || 'Failed to process video');
+      if (!res.ok) {
+        if (res.status === 422) {
+          setShowManualInput(true);
+        }
+        throw new Error(data.detail || 'Failed to process video');
+      }
 
       setSessionData(data);
+      setShowManualInput(false);
       setVideoSeek({ start: 0, autoplay: 0, key: 0 });
       setSelectedAnswers({});
       setChatMessages([]);
@@ -548,7 +557,7 @@ export default function App() {
               type="text"
               placeholder="Paste YouTube Video URL (e.g. https://www.youtube.com/watch?v=...)"
               value={videoUrl}
-              onChange={(e) => setVideoUrl(e.target.value)}
+              onChange={(e) => { setVideoUrl(e.target.value); setManualTranscript(''); setShowManualInput(false); }}
               disabled={loading}
               className="flex-1 px-4 py-3 bg-transparent text-sm text-slate-100 placeholder-slate-500 focus:outline-none"
             />
@@ -563,9 +572,63 @@ export default function App() {
         </div>
 
         {errorMsg && (
-          <div className="max-w-4xl mx-auto mb-6 p-4 rounded-xl bg-rose-950/40 border border-rose-800 text-rose-300 text-xs flex justify-between">
+          <div className="max-w-4xl mx-auto mb-4 p-4 rounded-xl bg-rose-950/40 border border-rose-800 text-rose-300 text-xs flex flex-wrap items-center justify-between gap-2">
             <span>⚠️ {errorMsg}</span>
-            <button onClick={() => setErrorMsg('')} className="underline">Dismiss</button>
+            <div className="flex items-center gap-3">
+              {!showManualInput && (
+                <button
+                  type="button"
+                  onClick={() => setShowManualInput(true)}
+                  className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-semibold"
+                >
+                  {appLanguage === 'en' ? '📋 Paste Transcript' : '📋 ट्रांसक्रिप्ट पेस्ट करें'}
+                </button>
+              )}
+              <button onClick={() => setErrorMsg('')} className="underline">Dismiss</button>
+            </div>
+          </div>
+        )}
+
+        {showManualInput && (
+          <div className="max-w-4xl mx-auto mb-6 p-4 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-xs font-bold text-white">
+                  {appLanguage === 'en' ? '📋 Manual Transcript Fallback' : '📋 मैनुअल ट्रांसक्रिप्ट (वैकल्पिक)'}
+                </h3>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  {appLanguage === 'en'
+                    ? 'On YouTube: click "...more" in description → "Show transcript" → copy & paste below (timestamps are automatically preserved!).'
+                    : 'YouTube वीडियो के Description में "...more" → "Show transcript" पर क्लिक करें, पूरा टेक्स्ट कॉपी कर यहाँ पेस्ट करें।'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => { setShowManualInput(false); setManualTranscript(''); }}
+                className="text-xs text-slate-400 hover:text-white px-2 py-1"
+              >
+                ✕ {appLanguage === 'en' ? 'Close' : 'बंद करें'}
+              </button>
+            </div>
+            <textarea
+              rows={5}
+              value={manualTranscript}
+              onChange={(e) => setManualTranscript(e.target.value)}
+              placeholder={appLanguage === 'en' ? "0:00\nWelcome to this video...\n0:15\nToday we will cover..." : "0:00\nवीडियो का ट्रांसक्रिप्ट यहाँ पेस्ट करें..."}
+              className="w-full p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-red-500 font-mono"
+            />
+            <div className="flex justify-end">
+              <button
+                type="button"
+                disabled={loading || !videoUrl.trim() || !manualTranscript.trim()}
+                onClick={handleProcessVideo}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white text-xs font-semibold shadow-lg shadow-red-600/25 disabled:opacity-50"
+              >
+                {loading
+                  ? (appLanguage === 'en' ? 'Processing...' : 'प्रोसेस हो रहा है...')
+                  : (appLanguage === 'en' ? '⚡ Process With Manual Transcript' : '⚡ मैनुअल ट्रांसक्रिप्ट के साथ चलाएँ')}
+              </button>
+            </div>
           </div>
         )}
 

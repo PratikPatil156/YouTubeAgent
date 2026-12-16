@@ -10,7 +10,12 @@ from schemas.requests import ChatRequest, ProcessVideoRequest, QuizRequest, Test
 from services.analyzer import analyze_video_content, generate_video_quiz
 from services.llm import get_groq_llm
 from services.rag import answer_video_query, build_vector_store
-from services.transcript import extract_video_id, fetch_youtube_transcript
+from services.transcript import (
+    TranscriptFetchError,
+    extract_video_id,
+    fetch_youtube_transcript,
+    parse_manual_transcript,
+)
 
 logger = logging.getLogger("youtube-agent")
 router = APIRouter()
@@ -82,8 +87,7 @@ def process_video(req: ProcessVideoRequest):
     vector_store = None
 
     if req.manual_transcript and req.manual_transcript.strip():
-        full_transcript = req.manual_transcript.strip()
-        snippets = [{"text": full_transcript, "start": 0.0, "duration": 0.0, "timestamp": "00:00"}]
+        full_transcript, snippets = parse_manual_transcript(req.manual_transcript)
         detected_lang = "manual"
     elif video_id in video_cache:
         cached = video_cache[video_id]
@@ -94,11 +98,14 @@ def process_video(req: ProcessVideoRequest):
     else:
         try:
             full_transcript, snippets, detected_lang = fetch_youtube_transcript(video_id)
+        except TranscriptFetchError as e:
+            logger.warning(f"Transcript fetch blocked/unavailable for {video_id}: {e}")
+            raise HTTPException(status_code=422, detail=str(e))
         except Exception as e:
             logger.error(f"Error fetching transcript: {e}")
             raise HTTPException(
                 status_code=422,
-                detail=f"Could not retrieve captions/transcript for this video: {str(e)}. The video may have captions disabled or be unavailable.",
+                detail="Could not retrieve captions for this video. Please paste the transcript manually below.",
             )
 
     if not full_transcript.strip():
