@@ -785,11 +785,6 @@ export default function App() {
                         {sessionData.language}
                       </span>
                     )}
-                    {sessionData.snippets_count > 0 && (
-                      <span className="px-2 py-0.5 rounded-md bg-emerald-950/40 border border-emerald-800/50 text-[10px] text-emerald-300">
-                        {sessionData.snippets_count} segments indexed
-                      </span>
-                    )}
                   </div>
                   {videoSeek.start > 0 && (
                     <button
